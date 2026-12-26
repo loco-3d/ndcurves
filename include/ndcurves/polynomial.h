@@ -323,9 +323,9 @@ struct polynomial : public curve_abc<Time, Numeric, Safe, Point> {
 
   /*Operations*/
  public:
-  ///  \brief Evaluation of the cubic spline at time t using horner's scheme.
-  ///  \param t : time when to evaluate the spline.
-  ///  \return \f$x(t)\f$ point corresponding on spline at time t.
+  ///  \brief Evaluation of the polynomial at time t using paired Estrin-Horner
+  ///  evaluation. \param t : time when to evaluate the spline. \return
+  ///  \f$x(t)\f$ point corresponding on spline at time t.
   virtual point_t operator()(const time_t t) const {
     check_if_not_empty();
     if ((t < T_min_ || t > T_max_) && Safe) {
@@ -334,9 +334,18 @@ struct polynomial : public curve_abc<Time, Numeric, Safe, Point> {
           "Tmax] of the curve");
     }
     time_t const dt(t - T_min_);
-    point_t h = coefficients_.col(degree_);
-    for (int i = (int)(degree_ - 1); i >= 0; i--) {
-      h = dt * h + coefficients_.col(i);
+    time_t const dt2(dt * dt);
+    int i = static_cast<int>(degree_);
+    point_t h;
+    if (i & 1) {
+      h = coefficients_.col(i - 1) + dt * coefficients_.col(i);
+      i -= 2;
+    } else {
+      h = coefficients_.col(i);
+      i -= 1;
+    }
+    for (; i >= 1; i -= 2) {
+      h = dt2 * h + coefficients_.col(i - 1) + dt * coefficients_.col(i);
     }
     return h;
   }

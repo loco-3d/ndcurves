@@ -382,9 +382,23 @@ struct bezier_curve : public curve_abc<Time, Numeric, Safe, Point> {
   point_t evalDeCasteljau(const Numeric t) const {
     // normalize time :
     const Numeric u = (t - T_min_) / (T_max_ - T_min_);
-    t_point_t pts = deCasteljauReduction(waypoints(), u);
-    while (pts.size() > 1) {
-      pts = deCasteljauReduction(pts, u);
+    if (u < 0 || u > 1) {
+      throw std::out_of_range("In deCasteljau reduction : u is not in [0;1]");
+    }
+    const t_point_t& wps = waypoints();
+    const std::size_t n_pts = wps.size();
+    if (n_pts == 1) {
+      return wps[0] * mult_T_;
+    }
+    const Numeric u_op = 1 - u;
+    t_point_t pts(n_pts - 1);
+    for (std::size_t i = 0; i + 1 < n_pts; ++i) {
+      pts[i] = u_op * wps[i] + u * wps[i + 1];
+    }
+    for (std::size_t len = n_pts - 1; len > 1; --len) {
+      for (std::size_t i = 0; i + 1 < len; ++i) {
+        pts[i] = u_op * pts[i] + u * pts[i + 1];
+      }
     }
     return pts[0] * mult_T_;
   }
@@ -430,15 +444,20 @@ struct bezier_curve : public curve_abc<Time, Numeric, Safe, Point> {
     }
     t_point_t wps_first(size_), wps_second(size_);
     const Numeric u = (t - T_min_) / (T_max_ - T_min_);
+    if (u < 0 || u > 1) {
+      throw std::out_of_range("In deCasteljau reduction : u is not in [0;1]");
+    }
     t_point_t casteljau_pts = waypoints();
     wps_first[0] = casteljau_pts.front();
     wps_second[degree_] = casteljau_pts.back();
-    size_t id = 1;
-    while (casteljau_pts.size() > 1) {
-      casteljau_pts = deCasteljauReduction(casteljau_pts, u);
-      wps_first[id] = casteljau_pts.front();
-      wps_second[degree_ - id] = casteljau_pts.back();
-      ++id;
+    const Numeric u_op = 1 - u;
+    std::size_t id = 1;
+    for (std::size_t len = casteljau_pts.size(); len > 1; --len, ++id) {
+      for (std::size_t i = 0; i + 1 < len; ++i) {
+        casteljau_pts[i] = u_op * casteljau_pts[i] + u * casteljau_pts[i + 1];
+      }
+      wps_first[id] = casteljau_pts[0];
+      wps_second[degree_ - id] = casteljau_pts[len - 2];
     }
     bezier_curve_t c_first(wps_first.begin(), wps_first.end(), T_min_, t,
                            mult_T_);
